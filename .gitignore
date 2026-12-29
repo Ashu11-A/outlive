@@ -1,0 +1,9 @@
+password
+keys.list
+dumps/
+*.sqlite
+*.db
+*.tar.gz
+rclone.conf
+client_secret*.json
+__pycache__/

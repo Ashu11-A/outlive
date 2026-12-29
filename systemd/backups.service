@@ -1,0 +1,6 @@
+[Unit]
+Description=Backup cifrado no Google Drive
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/backups run

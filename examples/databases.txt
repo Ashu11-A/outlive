@@ -1,0 +1,2 @@
+# <copy name> <path relative to home>
+# app.sqlite .local/share/app/data.sqlite

@@ -1,0 +1,3 @@
+@HOME@/Documents
+@HOME@/Pictures
+@HOME@/.config/backups

@@ -1,0 +1,52 @@
+#!/bin/bash
+# Encrypted home folder backup to Google Drive (restic + rclone).
+# Usage: backups [run] | backups keys | backups login | backups <any restic command>
+set -uo pipefail
+lib="$(dirname "$(readlink -f "$0")")/../lib"
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/backups"
+export RESTIC_REPOSITORY="${BACKUPS_REPOSITORY:-rclone:gdrive:backup-notebook}"
+export RESTIC_PASSWORD_FILE="$conf/password" RESTIC_COMPRESSION=max
+# Each pack must fit in one chunk, otherwise the restic <-> rclone channel can stall.
+export RCLONE_DRIVE_CHUNK_SIZE=64M
+
+fail() {
+	echo "ERRO: $1" >&2
+	notify-send -u critical "Backup do Drive falhou" "$1" 2>/dev/null
+	exit 1
+}
+
+mode="${1:-run}"
+case "$mode" in
+	run | keys) ;;
+	login) exec rclone config reconnect gdrive: --auto-confirm ;;
+	*) exec restic "$@" ;;
+esac
+
+# restic exits with 3 when the snapshot was saved but some file could not be read.
+check() {
+	case "$1" in
+		0) ;;
+		3) notify-send "Backup do Drive incompleto" "Alguns arquivos não puderam ser lidos." 2>/dev/null ;;
+		*) fail "$2 (código $1)." ;;
+	esac
+}
+
+exec 9>"$conf/lock"
+flock -n 9 || fail "Já existe um backup em andamento."
+restic unlock >/dev/null || fail "Sem acesso ao Drive. Verifique a internet ou rode: backups login"
+
+umask 077
+python3 "$lib/keys.py" "$conf/keys.txt" >"$conf/keys.list" || fail "Não consegui listar as chaves."
+restic backup --group-by host,tags --files-from-raw "$conf/keys.list" --tag chaves
+check $? "O envio das chaves falhou"
+[ "$mode" = keys ] && exit 0
+
+python3 "$lib/databases.py" "$conf/databases.txt" "$conf/dumps" || fail "Não consegui copiar os bancos em uso."
+restic backup --pack-size 32 -o rclone.connections=8 --group-by host,tags --one-file-system --exclude-caches \
+	--files-from-verbatim "$conf/include.txt" --exclude-file "$conf/exclude.txt" --tag auto
+check $? "O envio falhou"
+
+prune=()
+[ "$(date +%u)" = 7 ] && prune=(--prune)
+restic forget --tag auto --tag chaves --group-by host,tags \
+	--keep-daily 7 --keep-weekly 4 --keep-monthly 6 "${prune[@]}" || fail "Falha ao remover versões antigas."
