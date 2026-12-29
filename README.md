@@ -7,7 +7,8 @@ O projeto nasceu em 29/12/2026, depois que o SSD do notebook começou a sumir do
 ## Uso
 
 ```bash
-backups                  # faz um backup completo agora
+backups                  # mostra todos os comandos
+backups run              # faz um backup completo agora
 backups keys             # envia só as chaves e credenciais
 backups login            # refaz o login no Google
 backups snapshots        # lista as versões guardadas
@@ -40,7 +41,7 @@ restic -r rclone:gdrive:backup-notebook restore latest --tag auto --target ~/res
 
 ## Como funciona
 
-A cada execução, o comando:
+A cada execução, `backups run`:
 
 1. Remove travas antigas do repositório e testa o acesso ao Drive.
 2. Procura chaves e credenciais e as envia em uma versão separada, com a etiqueta `chaves`.
@@ -84,7 +85,7 @@ Depois:
 1. Configure o Google Drive, como na próxima seção.
 2. Revise os arquivos em `~/.config/backups`.
 3. Crie o repositório no Drive com `backups init`.
-4. Faça o primeiro backup com `backups`.
+4. Faça o primeiro backup com `backups run`.
 5. Rode `./install.sh` para ativar o agendamento.
 
 **Guarde a senha fora do computador.** Sem ela, ninguém recupera os arquivos.

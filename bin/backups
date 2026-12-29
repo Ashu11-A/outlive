@@ -1,6 +1,6 @@
 #!/bin/bash
 # Encrypted home folder backup to Google Drive (restic + rclone).
-# Usage: backups [run] | backups keys | backups login | backups <any restic command>
+# Run without arguments to list the commands.
 set -uo pipefail
 lib="$(dirname "$(readlink -f "$0")")/../lib"
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/backups"
@@ -15,8 +15,39 @@ fail() {
 	exit 1
 }
 
-mode="${1:-run}"
+usage() {
+	cat <<'HELP'
+Backup criptografado da pasta pessoal no Google Drive.
+
+Uso: backups <comando> [opções]
+
+Backup
+  run                 faz um backup completo agora
+  keys                envia só as chaves e credenciais
+  login               refaz o login no Google
+
+Consulta
+  snapshots           lista as versões guardadas
+  ls latest           lista os arquivos da última versão
+  find <nome>         procura um arquivo nas versões guardadas
+  diff <id> <id>      mostra o que mudou entre duas versões
+  stats               mostra o tamanho do backup
+  check               confere a integridade
+
+Restauração
+  restore latest --tag auto --target <destino> --include <pasta>
+
+Outros
+  help                mostra esta ajuda
+
+Qualquer outro comando do restic também funciona. Lista completa: restic help
+O backup automático roda todo dia por volta das 20h.
+HELP
+}
+
+mode="${1:-help}"
 case "$mode" in
+	help | -h | --help) usage; exit 0 ;;
 	run | keys) ;;
 	login) exec rclone config reconnect gdrive: --auto-confirm ;;
 	*) exec restic "$@" ;;
