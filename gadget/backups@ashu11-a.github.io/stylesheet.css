@@ -1,0 +1,7 @@
+.backups-ok { color: #57e389; }
+.backups-warning { color: #f8e45c; }
+.backups-error { color: #ff7b63; }
+.backups-panel { spacing: 6px; }
+.backups-row { spacing: 24px; }
+.backups-value { font-weight: bold; }
+.backups-message { max-width: 22em; }

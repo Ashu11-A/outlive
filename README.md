@@ -9,6 +9,7 @@ O projeto nasceu em 29/12/2026, depois que o SSD do notebook começou a sumir do
 ```bash
 backups                  # mostra todos os comandos
 backups run              # faz um backup completo agora
+backups status           # mostra o último backup, o tamanho e a velocidade
 backups keys             # envia só as chaves e credenciais
 backups login            # refaz o login no Google
 backups snapshots        # lista as versões guardadas
@@ -16,6 +17,20 @@ backups check            # confere a integridade
 ```
 
 Qualquer outro comando do `restic` também funciona, já com o repositório e a senha configurados.
+
+### Gadget
+
+Um indicador na barra do GNOME mostra o estado do último backup, a data, o tamanho no Drive, os dados protegidos e a velocidade média. Durante um backup, a velocidade atual aparece ao lado do ícone.
+
+| Cor do ícone | Significado |
+|---|---|
+| normal | último backup concluído |
+| amarelo | alguns arquivos não foram lidos, ou não há backup concluído há mais de 48 horas |
+| vermelho | o último backup falhou ou foi interrompido |
+
+O `install.sh` instala o gadget. Ele só aparece depois de reiniciar o GNOME: encerre a sessão e entre de novo ou, no X11, use Alt+F2, `r`, Enter. Foi feito para o GNOME 46.
+
+A velocidade é medida nas conexões do `rclone` e considera só o tempo em que houve envio. Backups que enviam menos de 1 MB mantêm a última medida.
 
 ### Restaurar
 
@@ -58,9 +73,13 @@ O systemd roda isso todo dia entre 20h00 e 20h10. Se o computador estava desliga
 | `bin/backups` | o comando |
 | `lib/keys.py` | localiza chaves e credenciais |
 | `lib/databases.py` | copia bancos SQLite em uso |
+| `lib/status.py` | registra o resultado e mede a velocidade |
+| `gadget/` | extensão do GNOME |
 | `systemd/` | serviço e agendamento |
 | `examples/` | modelos de configuração |
 | `install.sh` | instala o comando e o agendamento |
+
+O resultado do último backup fica em `~/.local/state/backups/status.json`.
 
 A configuração real fica em `~/.config/backups`, fora deste repositório, porque contém caminhos pessoais e a senha:
 

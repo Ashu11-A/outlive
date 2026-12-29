@@ -12,6 +12,7 @@ export RCLONE_DRIVE_CHUNK_SIZE=64M
 fail() {
 	echo "ERRO: $1" >&2
 	notify-send -u critical "Backup do Drive falhou" "$1" 2>/dev/null
+	message="$1"
 	exit 1
 }
 
@@ -27,6 +28,7 @@ Backup
   login               refaz o login no Google
 
 Consulta
+  status              mostra o último backup, o tamanho e a velocidade
   snapshots           lista as versões guardadas
   ls latest           lista os arquivos da última versão
   find <nome>         procura um arquivo nas versões guardadas
@@ -49,6 +51,7 @@ mode="${1:-help}"
 case "$mode" in
 	help | -h | --help) usage; exit 0 ;;
 	run | keys) ;;
+	status) exec python3 "$lib/status.py" show ;;
 	login) exec rclone config reconnect gdrive: --auto-confirm ;;
 	*) exec restic "$@" ;;
 esac
@@ -57,13 +60,30 @@ esac
 check() {
 	case "$1" in
 		0) ;;
-		3) notify-send "Backup do Drive incompleto" "Alguns arquivos não puderam ser lidos." 2>/dev/null ;;
+		3) result=partial; notify-send "Backup do Drive incompleto" "Alguns arquivos não puderam ser lidos." 2>/dev/null ;;
 		*) fail "$2 (código $1)." ;;
 	esac
 }
 
 exec 9>"$conf/lock"
 flock -n 9 || fail "Já existe um backup em andamento."
+# From here on, every way out of a full backup is recorded for `backups status` and the gadget.
+if [ "$mode" = run ]; then
+	result=ok message="" complete=0
+	finish() {
+		[ "$complete" = 1 ] || result=failed
+		[ "$result" = failed ] && message="${message:-O backup foi interrompido.}"
+		kill "$meter" 2>/dev/null
+		wait "$meter" 2>/dev/null
+		python3 "$lib/status.py" finish "$result" "$message"
+	}
+	python3 "$lib/status.py" start
+	python3 "$lib/status.py" meter $$ 9>&- &
+	meter=$!
+	trap finish EXIT
+	trap 'exit 143' TERM INT HUP
+fi
+
 restic unlock >/dev/null || fail "Sem acesso ao Drive. Verifique a internet ou rode: backups login"
 
 umask 077
@@ -81,3 +101,4 @@ prune=()
 [ "$(date +%u)" = 7 ] && prune=(--prune)
 restic forget --tag auto --tag chaves --group-by host,tags \
 	--keep-daily 7 --keep-weekly 4 --keep-monthly 6 "${prune[@]}" || fail "Falha ao remover versões antigas."
+complete=1

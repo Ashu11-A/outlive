@@ -1,0 +1,7 @@
+{
+	"uuid": "backups@ashu11-a.github.io",
+	"name": "Backups",
+	"description": "Mostra o último backup no Google Drive, o tamanho, a velocidade e se houve falha.",
+	"shell-version": ["46"],
+	"url": "https://github.com/Ashu11-A"
+}
