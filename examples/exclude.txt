@@ -1,9 +1,29 @@
-# Dependencies and build output
+# restic --exclude-file. A pattern without a leading / matches in any folder.
+
+# Dependencies, caches and build output
 node_modules
-.venv
 __pycache__
+*.pyc
+.venv
+venv
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.import_linter_cache
+.hypothesis
+.gradle
+.kotlin
+.next
+.turbo
+.svelte-kit
+.jqwik-database
+*.tsbuildinfo
 .cache
+.Trash-*
+*.part
+*.crdownload
 @HOME@/Documents/GitHub/**/target
+
 # AI models
 *.safetensors
 *.ckpt
@@ -11,6 +31,37 @@ __pycache__
 *.pt
 *.pth
 *.onnx
+*.onnx.data
+
+# Secrets: keys.txt finds these and sends them in a separate snapshot
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+*.ovpn
+*.ppk
+*.senha
+*.worldkey
+*.secret
+*secrets.json
+id_rsa*
+id_ed25519*
+id_ecdsa*
+.npmrc
+.netrc
+.credentials.json
+credentials.json
+credenciais.txt
+client_secret*.json
+auth.json
+accounts.json
+pass.txt
+
 # The password is useless inside the backup it opens
 @HOME@/.config/backups/password
 @HOME@/.config/backups/lock
