@@ -1,8 +1,10 @@
-# backups
+# outlive
 
-Backup diário e criptografado da pasta pessoal no Google Drive, feito com [restic](https://restic.net) e [rclone](https://rclone.org).
+Faço backup da minha pasta pessoal no Google Drive todo dia, criptografado, com [restic](https://restic.net) e [rclone](https://rclone.org). Este repositório tem o comando que faz isso, o agendamento e um indicador para a barra do GNOME.
 
-O projeto nasceu em 29/12/2026, depois que o SSD do notebook começou a sumir do sistema com o Linux ligado. A pasta pessoal tinha 288 GB, mas só uma parte pequena não podia ser baixada ou gerada de novo. O primeiro backup leu 11,9 GB em 214 mil arquivos, enviou 6,6 GB e levou 16 minutos.
+Comecei o projeto em 29/12/2026, depois que o SSD do meu notebook passou a sumir do sistema com o Linux ligado. Minha pasta pessoal tinha 288 GB, mas só uma parte pequena não podia ser baixada ou gerada de novo. O primeiro backup leu 11,9 GB em 214 mil arquivos, enviou 6,6 GB e levou 16 minutos.
+
+O projeto se chama outlive, mas o comando é `backups`.
 
 ## Uso
 
@@ -16,21 +18,7 @@ backups snapshots        # lista as versões guardadas
 backups check            # confere a integridade
 ```
 
-Qualquer outro comando do `restic` também funciona, já com o repositório e a senha configurados.
-
-### Gadget
-
-Um indicador na barra do GNOME mostra o estado do último backup, a data, o tamanho no Drive, os dados protegidos e a velocidade média. Durante um backup, a velocidade atual aparece ao lado do ícone.
-
-| Cor do ícone | Significado |
-|---|---|
-| normal | último backup concluído |
-| amarelo | alguns arquivos não foram lidos, ou não há backup concluído há mais de 48 horas |
-| vermelho | o último backup falhou ou foi interrompido |
-
-O `install.sh` instala o gadget. Ele só aparece depois de reiniciar o GNOME: encerre a sessão e entre de novo ou, no X11, use Alt+F2, `r`, Enter. Foi feito para o GNOME 46.
-
-A velocidade é medida nas conexões do `rclone` e considera só o tempo em que houve envio. Backups que enviam menos de 1 MB mantêm a última medida.
+Os outros comandos do `restic` também funcionam por aqui, já com o repositório e a senha configurados.
 
 ### Restaurar
 
@@ -42,46 +30,87 @@ backups restore latest --tag auto --target ~/restaurado --include ~/Documents/Pr
 backups restore latest --tag chaves --target ~/restaurado
 ```
 
-Os arquivos voltam com o caminho completo dentro do destino, por exemplo `~/restaurado/home/usuario/Documents/Projetos`.
+O `restic` recria o caminho completo dentro do destino. A pasta do exemplo volta em `~/restaurado/home/usuario/Documents/Projetos`.
 
 ### Restaurar em outro computador
 
 1. Instale `restic` e `rclone`.
-2. Rode `rclone config` e crie um acesso ao Google Drive chamado `gdrive`, com escopo `drive.file`. Use o ID e a chave secreta do **mesmo cliente OAuth**: com esse escopo, outro app não enxerga os arquivos do backup. Os dois estão no [Google Cloud Console](https://console.cloud.google.com/auth/clients), no projeto `backup-notebook`. Se a chave secreta não puder mais ser vista, crie outra para o mesmo cliente.
+2. Rode `rclone config` e crie um acesso ao Google Drive chamado `gdrive`, com escopo `drive.file`. Use o ID e a chave secreta do **mesmo cliente OAuth** que fez o backup, porque com esse escopo outro app não enxerga os arquivos. Os dois ficam no [Google Cloud Console](https://console.cloud.google.com/auth/clients); no meu caso, no projeto `backup-notebook`. Se não der mais para ver a chave secreta, crie outra para o mesmo cliente.
 3. Rode o comando abaixo e digite a senha do backup:
 
 ```bash
 restic -r rclone:gdrive:backup-notebook restore latest --tag auto --target ~/restaurado
 ```
 
+### Indicador no GNOME
+
+O ícone na barra mostra o estado e a data do último backup, o tamanho no Drive, os dados protegidos e a velocidade média. Durante um backup, a velocidade atual aparece ao lado dele.
+
+| Cor do ícone | Significado |
+|---|---|
+| normal | último backup concluído |
+| amarelo | alguns arquivos não foram lidos, ou não há backup concluído há mais de 48 horas |
+| vermelho | o último backup falhou ou foi interrompido |
+
+O `install.sh` já instala o indicador, mas ele só aparece depois que o GNOME reinicia. Encerre a sessão e entre de novo ou, no X11, use Alt+F2, `r`, Enter. Fiz para o GNOME 46.
+
+A velocidade é medida nas conexões do `rclone` e só conta o tempo em que houve envio. Se um backup envia menos de 1 MB, fica valendo a última medida.
+
+## Instalação
+
+```bash
+sudo apt install restic rclone
+git clone https://github.com/Ashu11-A/outlive.git
+cd outlive
+./install.sh --no-timer
+```
+
+O comando instalado é um link para esta pasta, então não a apague depois.
+
+Em seguida:
+
+1. Configure o Google Drive, como explico na próxima seção.
+2. Revise os arquivos em `~/.config/backups`.
+3. Crie o repositório no Drive com `backups init`.
+4. Faça o primeiro backup com `backups run`.
+5. Rode `./install.sh` para ativar o agendamento.
+
+O instalador cria a senha em `~/.config/backups/password`. **Guarde uma cópia fora do computador.** Sem ela, ninguém recupera os arquivos.
+
+## Google Drive
+
+O app padrão do `rclone` é compartilhado por muita gente e, quando tentei usar, o login estava bloqueado por limite de uso (`rate_limit_exceeded`). Resolvi criando um app só meu:
+
+1. Crie um projeto no [Google Cloud](https://console.cloud.google.com/projectcreate) e ative a Google Drive API.
+2. Em Google Auth Platform, configure o app com público **Externo**.
+3. Em **Clientes**, crie uma credencial do tipo **App para computador** e baixe o JSON.
+4. Em **Branding**, preencha a página inicial e a política de privacidade, e autorize o domínio `google.com`.
+5. Em **Público-alvo**, clique em **Publicar app**.
+6. Rode `rclone config`, crie o acesso `gdrive` com o ID e a chave secreta do JSON, escolha o escopo `drive.file` e faça o login.
+
+Perdi tempo com duas coisas aqui. A primeira foi o modo de teste, em que o login vence em 7 dias. Publicar o app resolve, mas é preciso fazer login de novo depois para receber um acesso sem esse prazo.
+
+A segunda foi o botão de publicar, que só liberou quando usei links de um PDF público no próprio Drive, no formato `https://drive.google.com/file/d/<id>/view`. Links do Google Docs não eram salvos, e o console não dizia por quê.
+
+Com o escopo `drive.file`, o app só acessa os arquivos que ele mesmo criou e não alcança o resto do Drive.
+
+No meu Drive ficaram duas pastas. `backup-notebook` guarda os dados cifrados e não deve ser alterada à mão. `backup-notebook-paginas` guarda o PDF que citei acima.
+
 ## Como funciona
 
-A cada execução, `backups run`:
+Quando roda, o `backups run`:
 
 1. Remove travas antigas do repositório e testa o acesso ao Drive.
 2. Procura chaves e credenciais e as envia em uma versão separada, com a etiqueta `chaves`.
 3. Copia os bancos SQLite em uso com a API de backup do SQLite, para a cópia não sair corrompida.
-4. Envia os arquivos de `include.txt`, menos o que `exclude.txt` barra, com a etiqueta `auto`.
+4. Envia o que está em `include.txt`, menos o que `exclude.txt` barra, com a etiqueta `auto`.
 5. Mantém 7 versões diárias, 4 semanais e 6 mensais. Aos domingos, libera o espaço das versões removidas.
 
-O systemd roda isso todo dia entre 20h00 e 20h10. Se o computador estava desligado, roda quando a sessão for aberta. Falhas aparecem como notificação na área de trabalho.
+O systemd roda isso todo dia entre 20h00 e 20h10. Se o computador estava desligado, o backup roda quando a sessão for aberta. Se algo falhar, aparece uma notificação na área de trabalho.
 
-### Arquivos
+### Configuração
 
-| Caminho | Função |
-|---|---|
-| `bin/backups` | o comando |
-| `lib/keys.py` | localiza chaves e credenciais |
-| `lib/databases.py` | copia bancos SQLite em uso |
-| `lib/status.py` | registra o resultado e mede a velocidade |
-| `gadget/` | extensão do GNOME |
-| `systemd/` | serviço e agendamento |
-| `examples/` | modelos de configuração |
-| `install.sh` | instala o comando e o agendamento |
-
-O resultado do último backup fica em `~/.local/state/backups/status.json`.
-
-A configuração real fica em `~/.config/backups`, fora deste repositório, porque contém caminhos pessoais e a senha:
+A configuração fica em `~/.config/backups`, fora do repositório, porque tem caminhos pessoais e a senha. O instalador cria os arquivos `.txt` a partir dos modelos em `examples/`.
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -92,53 +121,36 @@ A configuração real fica em `~/.config/backups`, fora deste repositório, porq
 | `password` | senha do backup |
 | `dumps/` | cópias dos bancos e das chaves do sistema |
 
-## Instalação
+O modelo de [`exclude.txt`](examples/exclude.txt) já ignora dependências, caches, saídas de compilação, modelos de IA e arquivos com senhas ou chaves. Tirei essas regras da lista que uso e deixei de fora as que só servem para as minhas pastas.
 
-```bash
-sudo apt install restic rclone
-./install.sh --no-timer
-```
+O resultado do último backup fica em `~/.local/state/backups/status.json`.
 
-Depois:
+### Arquivos do projeto
 
-1. Configure o Google Drive, como na próxima seção.
-2. Revise os arquivos em `~/.config/backups`.
-3. Crie o repositório no Drive com `backups init`.
-4. Faça o primeiro backup com `backups run`.
-5. Rode `./install.sh` para ativar o agendamento.
+| Caminho | Função |
+|---|---|
+| `bin/backups` | o comando |
+| `lib/keys.py` | localiza chaves e credenciais |
+| `lib/databases.py` | copia bancos SQLite em uso |
+| `lib/status.py` | registra o resultado e mede a velocidade |
+| `gadget/` | extensão do GNOME |
+| `systemd/` | serviço e agendamento |
+| `examples/` | modelos de configuração |
+| `install.sh` | instala o comando, o agendamento e o indicador |
 
-**Guarde a senha fora do computador.** Sem ela, ninguém recupera os arquivos.
+## Por que fiz assim
 
-## Google Drive
+Escolhi o `restic` em vez de uma cópia simples porque ele cifra antes do envio, comprime, não reenvia dados repetidos e guarda versões. Em troca, não dá para abrir os arquivos pelo site do Drive.
 
-O app padrão do `rclone` é compartilhado por muita gente e estava com o login bloqueado por limite de uso (`rate_limit_exceeded`). A saída foi criar um app próprio:
+Minha pasta `Documents` vai inteira, menos dependências, compilações, modelos de IA e dados pesados que conferi pasta a pasta. Uma pasta nova na raiz da pasta pessoal só entra se eu a colocar em `include.txt`.
 
-1. Crie um projeto no [Google Cloud](https://console.cloud.google.com/projectcreate) e ative a Google Drive API.
-2. Em Google Auth Platform, configure o app com público **Externo**.
-3. Em **Clientes**, crie uma credencial do tipo **App para computador** e baixe o JSON.
-4. Em **Branding**, preencha a página inicial e a política de privacidade, e autorize o domínio `google.com`.
-5. Em **Público-alvo**, clique em **Publicar app**.
-6. Rode `rclone config`, crie o acesso `gdrive` com o ID e a chave secreta do JSON, escolha o escopo `drive.file` e faça o login.
+As chaves vão separadas para que o backup geral continue barrando segredos. O `backups` procura por nome a cada execução, então chaves novas entram sozinhas, desde que tenham um nome conhecido.
 
-Dois detalhes custaram tempo:
-
-- **Publicar faz diferença.** Em modo de teste, o login vence em 7 dias. Depois de publicar, é preciso fazer login de novo para receber um acesso sem esse prazo.
-- **O formato do link importa.** O botão de publicar só foi liberado com links de um PDF público no próprio Drive, no formato `https://drive.google.com/file/d/<id>/view`. Links do Google Docs não eram salvos, e o console não mostrava o motivo.
-
-O escopo `drive.file` dá acesso só aos arquivos criados pelo app, então o restante do Drive fica fora do alcance dele.
-
-No Drive há duas pastas. `backup-notebook` guarda os dados cifrados e não deve ser alterada à mão. `backup-notebook-paginas` guarda o PDF citado acima.
-
-## Decisões
-
-- **restic em vez de cópia simples:** cifra antes do envio, comprime, não reenvia dados repetidos e guarda versões. Em troca, os arquivos não podem ser abertos pelo site do Drive.
-- **Lista do que entra, com exclusões:** `Documents` vai inteira, menos dependências, compilações, modelos de IA e dados pesados conferidos pasta a pasta. Uma pasta nova na raiz da pasta pessoal só entra se for adicionada a `include.txt`.
-- **Chaves separadas:** os padrões que barram segredos continuam valendo no backup geral. As chaves são procuradas por nome a cada execução, então as novas entram sozinhas, desde que tenham um nome conhecido.
-- **Blocos de 32 MB e 8 conexões:** com blocos de 64 MB e 16 conexões, o envio travou em zero. Blocos menores, que cabem inteiros em cada parte enviada pelo `rclone`, chegaram a cerca de 70 Mbit/s.
+Uso blocos de 32 MB e 8 conexões porque, com 64 MB e 16 conexões, o envio travou em zero. Os blocos menores cabem inteiros em cada parte enviada pelo `rclone` e chegaram a cerca de 70 Mbit/s.
 
 ## Chaves do sistema
 
-Wi-Fi, VPN e chaves SSH do servidor pertencem ao root e não são atualizadas pelo agendamento. Para refazer a cópia depois de uma mudança:
+Wi-Fi, VPN e chaves SSH do servidor pertencem ao root, e o agendamento não atualiza a cópia delas. Quando algo mudar, refaça a cópia à mão:
 
 ```bash
 umask 077
@@ -148,6 +160,6 @@ sudo tar czf - -C / etc/ssh etc/NetworkManager/system-connections etc/openvpn et
 
 ## Limites
 
-- Senhas salvas nos navegadores não entram.
-- Uma chave com nome incomum pode escapar da busca. Nesse caso, adicione o caminho dela a `keys.txt`.
+- As senhas salvas nos navegadores não entram.
+- Uma chave com nome incomum, ou fora das pastas que `keys.txt` manda procurar, pode escapar da busca. Nesse caso, adicione o caminho dela a `keys.txt`.
 - O backup não substitui o conserto do SSD.
